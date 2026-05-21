@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("CodeSearch")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+de179198f32e651f741987dd4ef8d476d572649c")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+dc783d874418961899263cc8fc892fd77f49074c")]
 [assembly: System.Reflection.AssemblyProductAttribute("CodeSearch")]
 [assembly: System.Reflection.AssemblyTitleAttribute("CodeSearch")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
