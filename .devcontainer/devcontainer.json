@@ -13,7 +13,8 @@
 				"ms-dotnettools.csdevkit"
 			]
     	}
-  	}
+  	},
+	"postCreateCommand": "curl -fsSL https://antigravity.google/cli/install.sh | bash"
 
 	// Features to add to the dev container. More info: https://containers.dev/features.
 	// "features": {},
