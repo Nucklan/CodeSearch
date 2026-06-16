@@ -2,6 +2,7 @@
 @inject ISearchService SearchService
 @inject ILogger<Home> Logger
 @inject NavigationManager NavigationManager
+@inject IJSRuntime JSRuntime
 @implements IDisposable
 @using CodeSearch.Services
 @using CodeSearch.Models
@@ -36,18 +37,21 @@
             }
         </div>
     </div>
-    <!-- Suggestions / Clickable Examples (only shown when no results) -->
+    <!-- Suggestions / Search History (only shown when no results) -->
     @if (results == null)
     {
-        <div class="suggestions-container">
-            <div class="suggestions-title">Beispiel-Suchen</div>
-            <div class="suggestions-list">
-                <button class="suggestion-btn" @onclick='() => SetSearchQuery("Webseite aktualisiert nicht")'>Webseite aktualisiert nicht</button>
-                <button class="suggestion-btn" @onclick='() => SetSearchQuery("EF Core migrations in .NET")'>EF Core migrations</button>
-                <button class="suggestion-btn" @onclick='() => SetSearchQuery("how to use pgvector in C#")'>pgvector in C#</button>
-                <button class="suggestion-btn" @onclick='() => SetSearchQuery("Docker compose network service mapping")'>Docker networking</button>
+        @if (searchHistory.Any())
+        {
+            <div class="suggestions-container">
+                <div class="suggestions-title">Letzte Suchen</div>
+                <div class="suggestions-list">
+                    @foreach (var historyQuery in searchHistory)
+                    {
+                        <button class="suggestion-btn" @onclick='() => SetSearchQuery(historyQuery)'>@historyQuery</button>
+                    }
+                </div>
             </div>
-        </div>
+        }
     }
     else if (results.Count == 0)
     {
@@ -135,10 +139,48 @@
     private List<SearchResult>? results;
     private CancellationTokenSource? debounceCts;
     private HashSet<int> expandedCardIds = new();
+    private List<string> searchHistory = new();
 
     protected override void OnInitialized()
     {
         NavigationManager.LocationChanged += OnLocationChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                var historyJson = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "searchHistory");
+                if (!string.IsNullOrEmpty(historyJson))
+                {
+                    var loaded = JsonSerializer.Deserialize<List<string>>(historyJson);
+                    if (loaded != null)
+                    {
+                        searchHistory = loaded;
+                        StateHasChanged();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Failed to load search history from localStorage");
+            }
+        }
+    }
+
+    private async Task SaveHistoryAsync()
+    {
+        try
+        {
+            var historyJson = JsonSerializer.Serialize(searchHistory);
+            await JSRuntime.InvokeVoidAsync("localStorage.setItem", "searchHistory", historyJson);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to save search history to localStorage");
+        }
     }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
@@ -238,6 +280,16 @@
             results = null;
             return;
         }
+
+        // Add to history and save
+        var query = queryText.Trim();
+        searchHistory.Remove(query);
+        searchHistory.Insert(0, query);
+        if (searchHistory.Count > 5)
+        {
+            searchHistory.RemoveAt(searchHistory.Count - 1);
+        }
+        await SaveHistoryAsync();
 
         try
         {

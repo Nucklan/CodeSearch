@@ -13,6 +13,13 @@ namespace CodeSearch.Tests
 {
     public class HomeComponentTests : TestContext
     {
+        public HomeComponentTests()
+        {
+            // Set up default loose JSInterop calls for localStorage
+            JSInterop.Setup<string>("localStorage.getItem", "searchHistory").SetResult(null);
+            JSInterop.SetupVoid("localStorage.setItem", _ => true).SetVoidResult();
+        }
+
         [Fact]
         public void HomeComponent_ShouldShowLandingState_OnInitialLoad()
         {
@@ -20,15 +27,20 @@ namespace CodeSearch.Tests
             var mockSearch = new MockSearchService();
             Services.AddSingleton<ISearchService>(mockSearch);
 
+            // Mock search history in local storage
+            JSInterop.Setup<string>("localStorage.getItem", "searchHistory")
+                .SetResult("[\"query1\",\"query2\",\"query3\",\"query4\"]");
+
             // Act
             var cut = RenderComponent<Home>();
 
-            // Assert: Should show landing title "CodeSearch" and example buttons
+            // Assert: Should show landing title "CodeSearch" and search history
             Assert.Contains("CodeSearch", cut.Markup);
-            Assert.Contains("Beispiel-Suchen", cut.Markup);
+            Assert.Contains("Letzte Suchen", cut.Markup);
             
             var buttons = cut.FindAll(".suggestion-btn");
             Assert.Equal(4, buttons.Count);
+            Assert.Equal("query1", buttons[0].TextContent);
         }
 
         [Fact]
@@ -49,11 +61,15 @@ namespace CodeSearch.Tests
             mockSearch.RegisterResults("EF Core migrations in .NET", expectedResults);
             Services.AddSingleton<ISearchService>(mockSearch);
 
+            // Mock search history to have the button we want to click
+            JSInterop.Setup<string>("localStorage.getItem", "searchHistory")
+                .SetResult("[\"query1\",\"EF Core migrations in .NET\"]");
+
             var cut = RenderComponent<Home>();
 
-            // Act: Click on the "EF Core migrations" suggestion button
+            // Act: Click on the "EF Core migrations in .NET" suggestion button (index 1)
             var buttons = cut.FindAll(".suggestion-btn");
-            var efButton = buttons[1]; // Index 1 is "EF Core migrations in .NET"
+            var efButton = buttons[1];
             
             await cut.InvokeAsync(() => efButton.Click());
 
@@ -159,6 +175,10 @@ namespace CodeSearch.Tests
             mockSearch.RegisterResults("query to clear", expectedResults);
             Services.AddSingleton<ISearchService>(mockSearch);
 
+            // Mock search history to have something so we can verify the history renders after clear
+            JSInterop.Setup<string>("localStorage.getItem", "searchHistory")
+                .SetResult("[\"query to clear\"]");
+
             var cut = RenderComponent<Home>();
 
             // Act: Perform search by simulating user typing
@@ -178,7 +198,7 @@ namespace CodeSearch.Tests
             var updatedInput = cut.Find(".search-input");
             Assert.Equal(string.Empty, updatedInput.GetAttribute("value"));
             Assert.Empty(cut.FindAll(".result-card"));
-            Assert.Contains("Beispiel-Suchen", cut.Markup); // Back to landing state
+            Assert.Contains("Letzte Suchen", cut.Markup); // Back to landing state showing history
         }
 
         [Fact]
