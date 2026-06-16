@@ -1,10 +1,28 @@
 using CodeSearch.Components;
+using CodeSearch.Models;
+using CodeSearch.Services;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+// Register AppDbContext with Npgsql and pgvector support
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"),
+        o => o.UseVector()));
+
+// Register HttpClient for OllamaService
+builder.Services.AddHttpClient<IOllamaService, OllamaService>(client =>
+{
+    var ollamaUrl = builder.Configuration["Ollama:BaseUrl"] ?? "http://ollama:11434";
+    client.BaseAddress = new Uri(ollamaUrl);
+});
+
+// Register Search Service
+builder.Services.AddScoped<ISearchService, SearchService>();
 
 var app = builder.Build();
 
@@ -24,4 +42,19 @@ app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
+// Seed database on startup
+using (var scope = app.Services.CreateScope())
+{
+    var searchService = scope.ServiceProvider.GetRequiredService<ISearchService>();
+    try
+    {
+        await searchService.SeedDatabaseAsync();
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"An error occurred seeding the database: {ex.Message}");
+    }
+}
+
 app.Run();
+

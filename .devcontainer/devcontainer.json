@@ -14,7 +14,7 @@
 			]
     	}
   	},
-	"postCreateCommand": "curl -fsSL https://antigravity.google/cli/install.sh | bash"
+	"postCreateCommand": "curl -fsSL https://antigravity.google/cli/install.sh | bash",
 
 	// Features to add to the dev container. More info: https://containers.dev/features.
 	// "features": {},
@@ -23,12 +23,12 @@
 	// "customizations": {},
 
 	// Use 'forwardPorts' to make a list of ports inside the container available locally.
-	// "forwardPorts": [5000, 5001, 5432],
-	// "portsAttributes": {
-	//		"5001": {
-	//			"protocol": "https"
-	//		}
-	// }
+	"forwardPorts": [5122, 7234, 5432, 11434],
+	"portsAttributes": {
+		"7234": {
+			"protocol": "https"
+		}
+	}
 
     // Use 'postCreateCommand' to run commands after the container is created.
     // "postCreateCommand": "dotnet --info",

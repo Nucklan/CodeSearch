@@ -1,1 +1,45 @@
+# Custom
 .ignore
+
+# Build results
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Log]s/
+[Log]/
+
+# Visual Studio cache and settings
+.vs/
+*.user
+*.userosscache
+*.sln.docstates
+
+# Mono auto generated files
+mono_crash.*
+
+# JetBrains Rider
+.idea/
+*.sln.iml
+
+# Visual Studio Code
+.vscode/
+# Note: keeping .vscode/settings.json or others might be desired, but standard is sometimes to ignore .vscode/
+# Let's keep .vscode in git if team settings are shared, but typically .vscode/ is ignored. Let's just ignore the workspace files.
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+!.vscode/code-workspace
+
+# Operating System Files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,92 @@
+[
+  {
+    "title": "How to run EF Core migrations in .NET?",
+    "source_url": "https://stackoverflow.com/questions/123456",
+    "metadata": {
+      "author": "john_doe",
+      "upvotes": 120,
+      "tags": ["c#", "ef-core", "database"],
+      "code_snippets": [
+        "dotnet ef migrations add InitialCreate\ndotnet ef database update"
+      ],
+      "answers": [
+        "To apply migrations at runtime, you can call database.Migrate() or use the CLI commands `dotnet ef database update`."
+      ]
+    }
+  },
+  {
+    "title": "How to use pgvector in C#?",
+    "source_url": "https://stackoverflow.com/questions/234567",
+    "metadata": {
+      "author": "pg_fanatic",
+      "upvotes": 45,
+      "tags": ["c#", "postgresql", "pgvector"],
+      "code_snippets": [
+        "// Configure pgvector\nbuilder.HasPostgresExtension(\"vector\");\n\n// Query using cosine distance\nvar posts = await dbContext.Posts\n    .OrderBy(p => p.TitleEmbedding.CosineDistance(searchVector))\n    .Take(10)\n    .ToListAsync();"
+      ],
+      "answers": [
+        "You need to use Npgsql.EntityFrameworkCore.PostgreSQL along with Pgvector.EntityFrameworkCore package, enable the vector extension in your OnModelCreating, and use the CosineDistance extension method."
+      ]
+    }
+  },
+  {
+    "title": "Blazor Component Lifecycle methods explained",
+    "source_url": "https://stackoverflow.com/questions/345678",
+    "metadata": {
+      "author": "blazor_wizard",
+      "upvotes": 85,
+      "tags": ["c#", "blazor", "frontend"],
+      "code_snippets": [
+        "protected override async Task OnInitializedAsync()\n{\n    // Fetch data here\n    posts = await SearchService.GetRecentPostsAsync();\n}"
+      ],
+      "answers": [
+        "Key lifecycle methods are OnInitialized/OnInitializedAsync, OnParametersSet/OnParametersSetAsync, and OnAfterRender/OnAfterRenderAsync. For async API calls, OnInitializedAsync is usually preferred."
+      ]
+    }
+  },
+  {
+    "title": "How to configure HttpClient in .NET Core?",
+    "source_url": "https://stackoverflow.com/questions/456789",
+    "metadata": {
+      "author": "dotnet_dev",
+      "upvotes": 95,
+      "tags": ["c#", "dotnet-core", "httpclient"],
+      "code_snippets": [
+        "// Register HttpClient in Program.cs\nbuilder.Services.AddHttpClient<IOllamaService, OllamaService>(client =>\n{\n    client.BaseAddress = new Uri(\"http://ollama:11434\");\n});"
+      ],
+      "answers": [
+        "Use IHttpClientFactory by calling AddHttpClient in your Program.cs. This manages TCP connection lifetimes efficiently and avoids socket exhaustion."
+      ]
+    }
+  },
+  {
+    "title": "Docker compose network service mapping host explained",
+    "source_url": "https://stackoverflow.com/questions/567890",
+    "metadata": {
+      "author": "docker_pro",
+      "upvotes": 210,
+      "tags": ["docker", "docker-compose", "networking"],
+      "code_snippets": [
+        "services:\n  app:\n    # Shares the network stack of db\n    network_mode: service:db\n  db:\n    image: postgres:latest"
+      ],
+      "answers": [
+        "When using network_mode: service:db, the app container shares the network interface of db. This means app can access db via localhost, but it also means ports on app cannot be exposed directly; they must be exposed on the db container instead."
+      ]
+    }
+  },
+  {
+    "title": "Using cosine distance <=> operator in PostgreSQL",
+    "source_url": "https://stackoverflow.com/questions/678901",
+    "metadata": {
+      "author": "db_master",
+      "upvotes": 75,
+      "tags": ["postgresql", "sql", "pgvector"],
+      "code_snippets": [
+        "SELECT id, title, (1 - (title_embedding <=> '[0.1, 0.2, ... ]')) AS relevance\nFROM dev_posts\nORDER BY title_embedding <=> '[0.1, 0.2, ... ]'\nLIMIT 10;"
+      ],
+      "answers": [
+        "The <=> operator represents cosine distance in pgvector. To convert cosine distance to cosine similarity (relevance), compute 1 - (embedding <=> search_vector)."
+      ]
+    }
+  }
+]
