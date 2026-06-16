@@ -5,6 +5,10 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Register file logging provider
+var logPath = Path.Combine(builder.Environment.ContentRootPath, "logs", "app.log");
+builder.Logging.AddProvider(new SimpleFileLoggerProvider(logPath));
+
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
