@@ -8,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.Services.AddControllers();
 
 // Register AppDbContext with Npgsql and pgvector support
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -41,6 +42,7 @@ app.UseAntiforgery();
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
+app.MapControllers();
 
 // Seed database on startup
 using (var scope = app.Services.CreateScope())
