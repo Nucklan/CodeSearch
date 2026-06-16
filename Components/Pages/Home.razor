@@ -1,7 +1,298 @@
-﻿@page "/"
+@page "/"
+@inject ISearchService SearchService
+@using CodeSearch.Services
+@using CodeSearch.Models
+@using System.Text.Json
+@using System.Threading
 
-<PageTitle>Home</PageTitle>
+<div class="content">
+    <!-- Header Hero Section -->
+    <div class="text-center my-5">
+        <h1 class="display-3 font-weight-bold mb-2">
+            <span class="gradient-text" style="font-family: var(--font-heading); font-weight: 800;">CodeSearch</span>
+        </h1>
+        <p class="lead text-secondary" style="max-width: 600px; margin: 0 auto;">
+            Semantische Ähnlichkeitssuche in 1.000+ StackOverflow-Fragen powered by 
+            <span class="text-light font-weight-bold">pgvector</span> &amp; 
+            <span class="text-light font-weight-bold">Ollama</span>.
+        </p>
+    </div>
 
-<h1>Hello, world!</h1>
+    <!-- Search Input Bar -->
+    <div class="search-container">
+        <div class="search-input-wrapper">
+            <span class="search-icon">🔍</span>
+            <input type="text" 
+                   class="search-input" 
+                   placeholder="Suchen nach Code, Fehlermeldungen oder StackOverflow-Fragen..." 
+                   value="@queryText" 
+                   @oninput="OnSearchInput" />
+            @if (isLoading)
+            {
+                <div class="search-loading-spinner"></div>
+            }
+        </div>
+    </div>
 
-Welcome to your new app.
+    <!-- Search results or Landing states -->
+    @if (results == null)
+    {
+        <!-- Landing / Welcome State with Suggestions -->
+        <div class="empty-state">
+            <div class="empty-icon">💡</div>
+            <h3 class="empty-title">Bereit für die Suche?</h3>
+            <p class="text-muted mb-4">Wähle eines der folgenden Beispiele oder gib deinen eigenen Suchbegriff ein:</p>
+            <div class="d-flex flex-wrap justify-content-center gap-3" style="max-width: 800px; margin: 0 auto;">
+                <button class="glow-button" @onclick='() => SetSearchQuery("Webseite aktualisiert nicht")'>Webseite aktualisiert nicht</button>
+                <button class="glow-button" @onclick='() => SetSearchQuery("EF Core migrations in .NET")'>EF Core migrations</button>
+                <button class="glow-button" @onclick='() => SetSearchQuery("how to use pgvector in C#")'>pgvector in C#</button>
+                <button class="glow-button" @onclick='() => SetSearchQuery("Docker compose network service mapping")'>Docker networking</button>
+            </div>
+        </div>
+    }
+    else if (results.Count == 0)
+    {
+        <!-- No Results Found State -->
+        <div class="empty-state">
+            <div class="empty-icon">👻</div>
+            <h3 class="empty-title">Keine Treffer</h3>
+            <p class="text-muted">Für deine Suchanfrage konnten keine ausreichend relevanten Ergebnisse gefunden werden.</p>
+        </div>
+    }
+    else
+    {
+        <!-- Search Results List -->
+        <div class="results-container">
+            @foreach (var result in results)
+            {
+                <div class="result-card">
+                    <div class="result-header">
+                        <h4 class="result-title">@result.Title</h4>
+                        <span class="relevance-badge @(result.Relevance >= 80 ? "high" : "")">
+                            @result.Relevance.ToString("F1")% Relevanz
+                        </span>
+                    </div>
+
+                    <!-- Metadata Items -->
+                    <div class="result-meta">
+                        <div class="meta-item">
+                            <span>👤</span> <span>@GetAuthor(result.Metadata)</span>
+                        </div>
+                        <div class="meta-item">
+                            <span>👍</span> <span>@GetUpvotes(result.Metadata) Upvotes</span>
+                        </div>
+                        @if (!string.IsNullOrEmpty(result.SourceUrl))
+                        {
+                            <div class="meta-item">
+                                <span>🔗</span> <a href="@result.SourceUrl" target="_blank">StackOverflow URL</a>
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Answer / Description -->
+                    <p class="text-light mb-3" style="font-size: 0.95rem; line-height: 1.6; opacity: 0.9;">
+                        @GetAnswer(result.Metadata)
+                    </p>
+
+                    <!-- Tags -->
+                    <div class="tag-list mb-3">
+                        @foreach (var tag in GetTags(result.Metadata))
+                        {
+                            <span class="tag-badge">#@tag</span>
+                        }
+                    </div>
+
+                    <!-- Code Snippet Renderer -->
+                    @if (!string.IsNullOrEmpty(GetCodeSnippet(result.Metadata)))
+                    {
+                        <div class="code-container">
+                            <div class="code-header">
+                                <span>CODE / EXAMPLEDATA</span>
+                                <span style="font-family: var(--font-code);">C# / Code-Snippets</span>
+                            </div>
+                            <pre class="code-body"><code>@HighlightCSharp(GetCodeSnippet(result.Metadata))</code></pre>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private string queryText = string.Empty;
+    private bool isLoading = false;
+    private List<SearchResult>? results;
+    private CancellationTokenSource? debounceCts;
+
+    private async Task OnSearchInput(ChangeEventArgs e)
+    {
+        queryText = e.Value?.ToString() ?? string.Empty;
+
+        // Cancel previous pending search
+        debounceCts?.Cancel();
+        debounceCts = new CancellationTokenSource();
+        var token = debounceCts.Token;
+
+        if (string.IsNullOrWhiteSpace(queryText))
+        {
+            results = null;
+            StateHasChanged();
+            return;
+        }
+
+        try
+        {
+            isLoading = true;
+            StateHasChanged();
+
+            // Wait 300ms for debounce
+            await Task.Delay(300, token);
+
+            if (!token.IsCancellationRequested)
+            {
+                await PerformSearch();
+            }
+        }
+        catch (TaskCanceledException)
+        {
+            // Expected when user types faster than 300ms
+        }
+        finally
+        {
+            if (!token.IsCancellationRequested)
+            {
+                isLoading = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private async Task SetSearchQuery(string query)
+    {
+        queryText = query;
+        isLoading = true;
+        results = null;
+        StateHasChanged();
+
+        await PerformSearch();
+
+        isLoading = false;
+        StateHasChanged();
+    }
+
+    private async Task PerformSearch()
+    {
+        if (string.IsNullOrWhiteSpace(queryText))
+        {
+            results = null;
+            return;
+        }
+
+        try
+        {
+            results = await SearchService.SearchAsync(queryText);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Search failed: {ex.Message}");
+            results = new List<SearchResult>();
+        }
+    }
+
+    private string GetAuthor(JsonDocument? metadata)
+    {
+        if (metadata != null && metadata.RootElement.TryGetProperty("author", out var prop))
+        {
+            return prop.GetString() ?? "unknown";
+        }
+        return "unknown";
+    }
+
+    private int GetUpvotes(JsonDocument? metadata)
+    {
+        if (metadata != null && metadata.RootElement.TryGetProperty("upvotes", out var prop))
+        {
+            return prop.GetInt32();
+        }
+        return 0;
+    }
+
+    private List<string> GetTags(JsonDocument? metadata)
+    {
+        var tags = new List<string>();
+        if (metadata != null && metadata.RootElement.TryGetProperty("tags", out var prop) && prop.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in prop.EnumerateArray())
+            {
+                tags.Add(item.GetString() ?? string.Empty);
+            }
+        }
+        return tags;
+    }
+
+    private string GetCodeSnippet(JsonDocument? metadata)
+    {
+        if (metadata != null && metadata.RootElement.TryGetProperty("code_snippets", out var prop) && prop.ValueKind == JsonValueKind.Array)
+        {
+            var array = prop.EnumerateArray();
+            if (array.Any())
+            {
+                return array.First().GetString() ?? string.Empty;
+            }
+        }
+        return string.Empty;
+    }
+
+    private string GetAnswer(JsonDocument? metadata)
+    {
+        if (metadata != null && metadata.RootElement.TryGetProperty("answers", out var prop) && prop.ValueKind == JsonValueKind.Array)
+        {
+            var array = prop.EnumerateArray();
+            if (array.Any())
+            {
+                return array.First().GetString() ?? string.Empty;
+            }
+        }
+        return string.Empty;
+    }
+
+    private MarkupString HighlightCSharp(string? code)
+    {
+        if (string.IsNullOrWhiteSpace(code)) return (MarkupString)string.Empty;
+
+        // HTML escape to prevent XSS
+        string escaped = System.Net.WebUtility.HtmlEncode(code);
+
+        // Highlight Keywords
+        var keywords = new[] { 
+            "var", "class", "public", "private", "protected", "async", "await", 
+            "return", "using", "void", "new", "string", "int", "float", 
+            "double", "bool", "Task", "foreach", "in", "override", "static" 
+        };
+        foreach (var kw in keywords)
+        {
+            escaped = System.Text.RegularExpressions.Regex.Replace(
+                escaped, 
+                $@"\b{kw}\b", 
+                $"<span class=\"cs-kw\">{kw}</span>"
+            );
+        }
+
+        // Highlight Strings: "..."
+        escaped = System.Text.RegularExpressions.Regex.Replace(
+            escaped, 
+            @"""(&quot;)?([^""]*?)""(&quot;)?", 
+            "<span class=\"cs-str\">\"$2\"</span>"
+        );
+
+        // Highlight Comments: // ...
+        escaped = System.Text.RegularExpressions.Regex.Replace(
+            escaped, 
+            @"\/\/ (.*?)(\n|$)", 
+            "<span class=\"cs-cmt\">//$1</span>$2"
+        );
+
+        return (MarkupString)escaped;
+    }
+}
