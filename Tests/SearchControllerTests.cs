@@ -16,7 +16,7 @@ namespace CodeSearch.Tests
         {
             // Arrange
             var mockSearchService = new MockSearchService();
-            var controller = new SearchController(mockSearchService);
+            var controller = new SearchController(mockSearchService, Microsoft.Extensions.Logging.Abstractions.NullLogger<SearchController>.Instance);
 
             // Act
             var result = await controller.Search("");
@@ -36,7 +36,7 @@ namespace CodeSearch.Tests
             };
             mockSearchService.RegisterResults("csharp", expectedResults);
             
-            var controller = new SearchController(mockSearchService);
+            var controller = new SearchController(mockSearchService, Microsoft.Extensions.Logging.Abstractions.NullLogger<SearchController>.Instance);
 
             // Act
             var result = await controller.Search("csharp");

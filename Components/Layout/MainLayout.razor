@@ -1,5 +1,5 @@
 @inherits LayoutComponentBase
-@rendermode InteractiveServer
+@inject ILogger<MainLayout> Logger
 
 <div class="app-layout @(isDarkMode ? "dark-theme" : "light-theme")">
     <header class="app-header">
@@ -39,5 +39,6 @@
     private void ToggleTheme()
     {
         isDarkMode = !isDarkMode;
+        Logger.LogInformation("ToggleTheme: Theme toggled. Dark mode = {IsDarkMode}", isDarkMode);
     }
 }

@@ -9,27 +9,33 @@ using Microsoft.EntityFrameworkCore;
 using Pgvector;
 using Pgvector.EntityFrameworkCore;
 
+using Microsoft.Extensions.Logging;
+
 namespace CodeSearch.Services
 {
     public class SearchService : ISearchService
     {
         private readonly AppDbContext _dbContext;
         private readonly IOllamaService _ollamaService;
+        private readonly ILogger<SearchService> _logger;
 
-        public SearchService(AppDbContext dbContext, IOllamaService ollamaService)
+        public SearchService(AppDbContext dbContext, IOllamaService ollamaService, ILogger<SearchService> _logger)
         {
             _dbContext = dbContext;
             _ollamaService = ollamaService;
+            this._logger = _logger;
         }
 
         public async Task<List<SearchResult>> SearchAsync(string queryText)
         {
             if (string.IsNullOrWhiteSpace(queryText))
             {
+                _logger.LogWarning("SearchAsync received empty or whitespace query.");
                 return new List<SearchResult>();
             }
 
             var trimmedQuery = queryText.Trim().ToLowerInvariant();
+            _logger.LogInformation("SearchAsync: Starting search for query: '{Query}'", queryText);
 
             // 1. Check PostgreSQL query cache
             var cached = await _dbContext.SearchCaches
@@ -39,6 +45,7 @@ namespace CodeSearch.Services
             {
                 try
                 {
+                    _logger.LogInformation("SearchAsync: Cache hit for query: '{Query}'", trimmedQuery);
                     var results = JsonSerializer.Deserialize<List<SearchResult>>(
                         cached.CachedResultsJson.RootElement.GetRawText());
                     if (results != null)
@@ -48,28 +55,32 @@ namespace CodeSearch.Services
                 }
                 catch (Exception ex)
                 {
-                    // If parsing fails, fall back to DB query
-                    Console.WriteLine($"Failed to parse cache for '{queryText}': {ex.Message}");
+                    _logger.LogError(ex, "SearchAsync: Failed to parse cache entry for query: '{Query}'", queryText);
                 }
             }
+
+            _logger.LogInformation("SearchAsync: Cache miss for query: '{Query}'. Retrieving embedding from Ollama.", trimmedQuery);
 
             // 2. Cache miss -> Retrieve embedding from Ollama
             float[] embedding;
             try
             {
+                var startTime = DateTime.UtcNow;
                 embedding = await _ollamaService.GetEmbeddingAsync(queryText);
+                var duration = DateTime.UtcNow - startTime;
+                _logger.LogInformation("SearchAsync: Ollama embedding retrieved in {Duration}ms", duration.TotalMilliseconds);
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Ollama embedding call failed: {ex.Message}");
-                // Fallback: If Ollama fails, we can perform a basic textual query on title using ILike
+                _logger.LogError(ex, "SearchAsync: Ollama embedding call failed. Falling back to basic text search.");
                 return await TextSearchFallbackAsync(queryText);
             }
 
             var queryVector = new Vector(embedding);
+            _logger.LogInformation("SearchAsync: Querying PostgreSQL using pgvector Cosine Distance...");
 
             // 3. Query PostgreSQL using pgvector Cosine Distance
-            // Cosine Similarity = 1 - CosineDistance
+            var startTimeDb = DateTime.UtcNow;
             var dbResults = await _dbContext.Posts
                 .Select(p => new
                 {
@@ -89,6 +100,9 @@ namespace CodeSearch.Services
                 .Take(10)
                 .ToListAsync();
 
+            var dbDuration = DateTime.UtcNow - startTimeDb;
+            _logger.LogInformation("SearchAsync: Postgres vector query returned {Count} results in {Duration}ms", dbResults.Count, dbDuration.TotalMilliseconds);
+
             // 4. Save results to Cache
             try
             {
@@ -102,7 +116,6 @@ namespace CodeSearch.Services
                     CreatedAt = DateTime.UtcNow
                 };
 
-                // Remove existing cache entry if present
                 if (cached != null)
                 {
                     _dbContext.SearchCaches.Remove(cached);
@@ -110,10 +123,11 @@ namespace CodeSearch.Services
                 
                 await _dbContext.SearchCaches.AddAsync(newCache);
                 await _dbContext.SaveChangesAsync();
+                _logger.LogInformation("SearchAsync: Cached search results for query: '{Query}'", trimmedQuery);
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Failed to write cache entry for '{queryText}': {ex.Message}");
+                _logger.LogError(ex, "SearchAsync: Failed to write cache entry for query: '{Query}'", queryText);
             }
 
             return dbResults;
@@ -226,7 +240,7 @@ namespace CodeSearch.Services
                 }
             }
 
-            Console.WriteLine($"Starting database seeding of {seedData.Count} items...");
+            _logger.LogInformation("SeedDatabaseAsync: Starting database seeding of {Count} items...", seedData.Count);
 
             int count = 0;
             foreach (var item in seedData)
@@ -236,7 +250,7 @@ namespace CodeSearch.Services
                     count++;
                     if (count % 200 == 0 || count == 1 || count == seedData.Count)
                     {
-                        Console.WriteLine($"Seeding item {count}/{seedData.Count}: '{item.Title}'");
+                        _logger.LogInformation("SeedDatabaseAsync: Seeding item {Count}/{Total}: '{Title}'", count, seedData.Count, item.Title);
                     }
                     var embedding = await _ollamaService.GetEmbeddingAsync(item.Title);
 
@@ -252,12 +266,12 @@ namespace CodeSearch.Services
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"Error seeding item '{item.Title}': {ex.Message}");
+                    _logger.LogError(ex, "SeedDatabaseAsync: Error seeding item '{Title}'", item.Title);
                 }
             }
 
             await _dbContext.SaveChangesAsync();
-            Console.WriteLine("Database seeding completed successfully.");
+            _logger.LogInformation("SeedDatabaseAsync: Database seeding completed successfully.");
         }
 
         private async Task<List<SearchResult>> TextSearchFallbackAsync(string queryText)

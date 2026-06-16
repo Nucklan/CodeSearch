@@ -83,7 +83,7 @@ namespace CodeSearch.Tests
             var mockOllama = new MockOllamaService();
             mockOllama.RegisterEmbedding("Webseite aktualisiert nicht", vectorBlazor);
 
-            var searchService = new SearchService(context, mockOllama);
+            var searchService = new SearchService(context, mockOllama, Microsoft.Extensions.Logging.Abstractions.NullLogger<SearchService>.Instance);
 
             // Act
             var results = await searchService.SearchAsync("Webseite aktualisiert nicht");

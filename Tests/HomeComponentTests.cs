@@ -1,0 +1,263 @@
+using Bunit;
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using CodeSearch.Components.Pages;
+using CodeSearch.Models;
+using CodeSearch.Services;
+using Xunit;
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace CodeSearch.Tests
+{
+    public class HomeComponentTests : TestContext
+    {
+        [Fact]
+        public void HomeComponent_ShouldShowLandingState_OnInitialLoad()
+        {
+            // Arrange
+            var mockSearch = new MockSearchService();
+            Services.AddSingleton<ISearchService>(mockSearch);
+
+            // Act
+            var cut = RenderComponent<Home>();
+
+            // Assert: Should show landing title "CodeSearch" and example buttons
+            Assert.Contains("CodeSearch", cut.Markup);
+            Assert.Contains("Beispiel-Suchen", cut.Markup);
+            
+            var buttons = cut.FindAll(".suggestion-btn");
+            Assert.Equal(4, buttons.Count);
+        }
+
+        [Fact]
+        public async Task HomeComponent_ShouldPerformSearch_WhenSuggestionButtonClicked()
+        {
+            // Arrange
+            var mockSearch = new MockSearchService();
+            var expectedResults = new List<SearchResult>
+            {
+                new SearchResult 
+                { 
+                    Id = 1, 
+                    Title = "EF Core Migrations Title", 
+                    Relevance = 95.0,
+                    Metadata = JsonDocument.Parse("{\"author\":\"test_user\",\"upvotes\":10,\"tags\":[\"ef\"],\"answers\":[\"This is the answer\"],\"code_snippets\":[\"var x = 1;\"]}")
+                }
+            };
+            mockSearch.RegisterResults("EF Core migrations in .NET", expectedResults);
+            Services.AddSingleton<ISearchService>(mockSearch);
+
+            var cut = RenderComponent<Home>();
+
+            // Act: Click on the "EF Core migrations" suggestion button
+            var buttons = cut.FindAll(".suggestion-btn");
+            var efButton = buttons[1]; // Index 1 is "EF Core migrations in .NET"
+            
+            await cut.InvokeAsync(() => efButton.Click());
+
+            // Assert: Verify that the result is rendered in the UI
+            var card = cut.Find(".result-card");
+            Assert.NotNull(card);
+            Assert.Contains("EF Core Migrations Title", cut.Markup);
+            Assert.Contains("95.0% Relevanz", cut.Markup);
+
+            // The first card should be auto-expanded
+            Assert.Contains("test_user", cut.Markup);
+            Assert.Contains("This is the answer", cut.Markup);
+            Assert.Contains("x = 1;", cut.Markup);
+        }
+
+        [Fact]
+        public async Task HomeComponent_ShouldPerformSearchWithDebounce_WhenUserTypes()
+        {
+            // Arrange
+            var mockSearch = new MockSearchService();
+            var expectedResults = new List<SearchResult>
+            {
+                new SearchResult 
+                { 
+                    Id = 1, 
+                    Title = "Debounced Result Title", 
+                    Relevance = 88.0,
+                    Metadata = JsonDocument.Parse("{\"author\":\"debounced_user\",\"upvotes\":10,\"tags\":[\"test\"],\"answers\":[\"Debounced answer\"],\"code_snippets\":[]}")
+                }
+            };
+            mockSearch.RegisterResults("csharp", expectedResults);
+            Services.AddSingleton<ISearchService>(mockSearch);
+
+            var cut = RenderComponent<Home>();
+
+            // Act: Type query in the search input
+            var input = cut.Find(".search-input");
+            input.Input("csharp");
+
+            // Assert: Wait up to 2 seconds for the debounce delay to expire and results to render
+            cut.WaitForState(() => cut.FindAll(".result-card").Count > 0, TimeSpan.FromSeconds(2));
+
+            // Verify results are rendered
+            Assert.Contains("Debounced Result Title", cut.Markup);
+            Assert.Contains("debounced_user", cut.Markup);
+        }
+
+        [Fact]
+        public async Task HomeComponent_ShouldToggleAccordion_WhenCardHeaderClicked()
+        {
+            // Arrange
+            var mockSearch = new MockSearchService();
+            var expectedResults = new List<SearchResult>
+            {
+                new SearchResult 
+                { 
+                    Id = 1, 
+                    Title = "Title 1", 
+                    Relevance = 95.0,
+                    Metadata = JsonDocument.Parse("{\"author\":\"author1\",\"upvotes\":5,\"tags\":[\"tag1\"],\"answers\":[\"Answer 1\"],\"code_snippets\":[\"code1\"]}")
+                }
+            };
+            mockSearch.RegisterResults("test query", expectedResults);
+            Services.AddSingleton<ISearchService>(mockSearch);
+
+            var cut = RenderComponent<Home>();
+
+            // Act: Trigger search by simulating typing and waiting for debounce
+            var input = cut.Find(".search-input");
+            input.Input("test query");
+            cut.WaitForState(() => cut.FindAll(".result-card").Count > 0, TimeSpan.FromSeconds(2));
+
+            // Assert: First result card is auto-expanded by default (has "expanded" class)
+            var card = cut.Find(".result-card");
+            Assert.Contains("expanded", card.ClassName);
+            Assert.Contains("author1", cut.Markup);
+
+            // Act: Click header to collapse it
+            var headerRow = cut.Find(".result-header-row");
+            await cut.InvokeAsync(() => headerRow.Click());
+
+            // Assert: Verify that the card is collapsed (no longer has "expanded" class or displays details)
+            card = cut.Find(".result-card");
+            Assert.DoesNotContain("expanded", card.ClassName);
+            Assert.DoesNotContain("author1", cut.Markup);
+        }
+
+        [Fact]
+        public async Task HomeComponent_ShouldClearSearch_WhenClearButtonClicked()
+        {
+            // Arrange
+            var mockSearch = new MockSearchService();
+            var expectedResults = new List<SearchResult>
+            {
+                new SearchResult 
+                { 
+                    Id = 1, 
+                    Title = "Some Title", 
+                    Relevance = 95.0,
+                    Metadata = JsonDocument.Parse("{\"author\":\"author1\",\"upvotes\":5,\"tags\":[\"tag1\"],\"answers\":[\"Answer 1\"],\"code_snippets\":[]}")
+                }
+            };
+            mockSearch.RegisterResults("query to clear", expectedResults);
+            Services.AddSingleton<ISearchService>(mockSearch);
+
+            var cut = RenderComponent<Home>();
+
+            // Act: Perform search by simulating user typing
+            var input = cut.Find(".search-input");
+            input.Input("query to clear");
+            cut.WaitForState(() => cut.FindAll(".result-card").Count > 0, TimeSpan.FromSeconds(2));
+
+            // Verify results are rendered and the clear button is shown
+            Assert.Contains("Some Title", cut.Markup);
+            var clearButton = cut.Find(".clear-search-btn");
+            Assert.NotNull(clearButton);
+
+            // Act: Click the clear button
+            await cut.InvokeAsync(() => clearButton.Click());
+
+            // Assert: Verify input is empty and results are cleared
+            var updatedInput = cut.Find(".search-input");
+            Assert.Equal(string.Empty, updatedInput.GetAttribute("value"));
+            Assert.Empty(cut.FindAll(".result-card"));
+            Assert.Contains("Beispiel-Suchen", cut.Markup); // Back to landing state
+        }
+
+        [Fact]
+        public async Task HomeComponent_ShouldPerformSearchForTag_WhenTagBadgeClicked()
+        {
+            // Arrange
+            var mockSearch = new MockSearchService();
+            var initialResults = new List<SearchResult>
+            {
+                new SearchResult 
+                { 
+                    Id = 1, 
+                    Title = "Initial Title", 
+                    Relevance = 95.0,
+                    Metadata = JsonDocument.Parse("{\"author\":\"author1\",\"upvotes\":5,\"tags\":[\"csharp-tag\"],\"answers\":[\"Answer 1\"],\"code_snippets\":[]}")
+                }
+            };
+            var tagResults = new List<SearchResult>
+            {
+                new SearchResult 
+                { 
+                    Id = 2, 
+                    Title = "Tag-specific Title", 
+                    Relevance = 99.0,
+                    Metadata = JsonDocument.Parse("{\"author\":\"author2\",\"upvotes\":10,\"tags\":[\"csharp-tag\"],\"answers\":[\"Answer 2\"],\"code_snippets\":[]}")
+                }
+            };
+            
+            mockSearch.RegisterResults("initial search", initialResults);
+            mockSearch.RegisterResults("csharp-tag", tagResults);
+            Services.AddSingleton<ISearchService>(mockSearch);
+
+            var cut = RenderComponent<Home>();
+
+            // Act: Perform initial search
+            var input = cut.Find(".search-input");
+            input.Input("initial search");
+            cut.WaitForState(() => cut.FindAll(".result-card").Count > 0, TimeSpan.FromSeconds(2));
+
+            // Verify the tag badge is rendered
+            var tagButton = cut.Find(".tag-badge");
+            Assert.NotNull(tagButton);
+            Assert.Equal("#csharp-tag", tagButton.TextContent);
+
+            // Act: Click the tag badge button
+            await cut.InvokeAsync(() => tagButton.Click());
+
+            // Assert: Wait for tag search results to load
+            cut.WaitForState(() => cut.Markup.Contains("Tag-specific Title"), TimeSpan.FromSeconds(2));
+            
+            // Verify tag results are displayed
+            Assert.Contains("Tag-specific Title", cut.Markup);
+            Assert.Contains("author2", cut.Markup);
+            var updatedInput = cut.Find(".search-input");
+            Assert.Equal("csharp-tag", updatedInput.GetAttribute("value"));
+        }
+
+        private class MockSearchService : ISearchService
+        {
+            private readonly Dictionary<string, List<SearchResult>> _results = new();
+
+            public void RegisterResults(string query, List<SearchResult> results)
+            {
+                _results[query] = results;
+            }
+
+            public Task<List<SearchResult>> SearchAsync(string queryText)
+            {
+                if (_results.TryGetValue(queryText, out var list))
+                {
+                    return Task.FromResult(list);
+                }
+                return Task.FromResult(new List<SearchResult>());
+            }
+
+            public Task SeedDatabaseAsync()
+            {
+                return Task.CompletedTask;
+            }
+        }
+    }
+}

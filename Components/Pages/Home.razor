@@ -1,6 +1,6 @@
 @page "/"
-@rendermode InteractiveServer
 @inject ISearchService SearchService
+@inject ILogger<Home> Logger
 @using CodeSearch.Services
 @using CodeSearch.Models
 @using System.Text.Json
@@ -25,6 +25,10 @@
                    placeholder="Suchen nach Code, Fehlermeldungen oder StackOverflow-Fragen..." 
                    value="@queryText" 
                    @oninput="OnSearchInput" />
+            @if (!string.IsNullOrEmpty(queryText))
+            {
+                <button type="button" class="clear-search-btn" @onclick="ClearSearch" aria-label="Clear Search">✕</button>
+            }
             @if (isLoading)
             {
                 <div class="search-loading-spinner"></div>
@@ -102,7 +106,7 @@
                             <div class="tag-list">
                                 @foreach (var tag in GetTags(result.Metadata))
                                 {
-                                    <span class="tag-badge">#@tag</span>
+                                    <button type="button" class="tag-badge" @onclick="() => SearchTag(tag)" aria-label="Search tag @tag">#@tag</button>
                                 }
                             </div>
 
@@ -135,6 +139,7 @@
     private async Task OnSearchInput(ChangeEventArgs e)
     {
         queryText = e.Value?.ToString() ?? string.Empty;
+        Logger.LogInformation("OnSearchInput: User typed query text. Length={Length}", queryText.Length);
 
         // Cancel previous pending search
         debounceCts?.Cancel();
@@ -143,6 +148,7 @@
 
         if (string.IsNullOrWhiteSpace(queryText))
         {
+            Logger.LogInformation("OnSearchInput: Query is empty, clearing results.");
             results = null;
             expandedCardIds.Clear();
             StateHasChanged();
@@ -178,6 +184,7 @@
 
     private async Task SetSearchQuery(string query)
     {
+        Logger.LogInformation("SetSearchQuery: Setting search query to '{Query}'", query);
         queryText = query;
         isLoading = true;
         results = null;
@@ -187,6 +194,21 @@
         await PerformSearch();
 
         isLoading = false;
+        StateHasChanged();
+    }
+
+    private async Task SearchTag(string tag)
+    {
+        Logger.LogInformation("SearchTag: Tag clicked '{Tag}'", tag);
+        await SetSearchQuery(tag);
+    }
+
+    private void ClearSearch()
+    {
+        Logger.LogInformation("ClearSearch: Clearing search input and results.");
+        queryText = string.Empty;
+        results = null;
+        expandedCardIds.Clear();
         StateHasChanged();
     }
 
@@ -200,18 +222,25 @@
 
         try
         {
+            Logger.LogInformation("PerformSearch: Querying SearchService for '{QueryText}'", queryText);
             results = await SearchService.SearchAsync(queryText);
             
             // Auto-expand the first result for a great user experience
             expandedCardIds.Clear();
             if (results != null && results.Any())
             {
-                expandedCardIds.Add(results.First().Id);
+                var firstId = results.First().Id;
+                expandedCardIds.Add(firstId);
+                Logger.LogInformation("PerformSearch: Found {Count} results. Auto-expanding first result card {Id}", results.Count, firstId);
+            }
+            else
+            {
+                Logger.LogInformation("PerformSearch: No results found for query.");
             }
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Search failed: {ex.Message}");
+            Logger.LogError(ex, "PerformSearch: Search failed for query '{QueryText}'", queryText);
             results = new List<SearchResult>();
         }
     }
@@ -221,10 +250,12 @@
         if (expandedCardIds.Contains(id))
         {
             expandedCardIds.Remove(id);
+            Logger.LogInformation("ToggleCard: Card {Id} collapsed.", id);
         }
         else
         {
             expandedCardIds.Add(id);
+            Logger.LogInformation("ToggleCard: Card {Id} expanded.", id);
         }
     }
 

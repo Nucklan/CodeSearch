@@ -439,6 +439,15 @@ html, body {
     padding: 0.2rem 0.6rem;
     border-radius: 6px;
     font-size: 0.75rem;
+    cursor: pointer;
+    transition: var(--transition-normal);
+    display: inline-block;
+}
+
+button.tag-badge:hover, .tag-badge:hover {
+    background: var(--accent-bg-glow);
+    border-color: var(--accent-color);
+    color: var(--text-primary);
 }
 
 /* Code container styling */
@@ -495,4 +504,23 @@ html, body {
     font-size: 1.25rem;
     font-weight: 600;
     margin-bottom: 0.5rem;
+}
+
+/* Clear Search Button */
+.clear-search-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1.1rem;
+    cursor: pointer;
+    padding: 0.5rem;
+    margin-left: 0.5rem;
+    transition: var(--transition-normal);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.clear-search-btn:hover {
+    color: var(--text-primary);
 }
