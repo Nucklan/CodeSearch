@@ -17,9 +17,9 @@
     --text-primary: #f8fafc;
     --text-secondary: #94a3b8;
     --text-muted: #64748b;
-    --accent-color: #4f46e5;
-    --accent-hover: #6366f1;
-    --accent-bg-glow: rgba(99, 102, 241, 0.15);
+    --accent-color: #97c8d3;
+    --accent-hover: #bde7f0;
+    --accent-bg-glow: rgba(151, 200, 211, 0.12);
     --code-bg: #0d0e12;
     --code-text: #e2e8f0;
     --header-bg: rgba(9, 10, 15, 0.8);
@@ -34,9 +34,9 @@
     --text-primary: #0f172a;
     --text-secondary: #475569;
     --text-muted: #94a3b8;
-    --accent-color: #4f46e5;
-    --accent-hover: #3730a3;
-    --accent-bg-glow: rgba(79, 70, 229, 0.08);
+    --accent-color: #4c7f8b;
+    --accent-hover: #335962;
+    --accent-bg-glow: rgba(76, 127, 139, 0.08);
     --code-bg: #f1f5f9;
     --code-text: #1e293b;
     --header-bg: rgba(248, 250, 252, 0.8);
@@ -83,7 +83,7 @@ html, body {
     font-size: 1.5rem;
     font-weight: 800;
     text-decoration: none;
-    background: linear-gradient(135deg, var(--accent-color) 0%, #a855f7 100%);
+    background: linear-gradient(135deg, var(--accent-color) 0%, var(--text-primary) 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     transition: opacity var(--transition-fast);
@@ -186,7 +186,7 @@ html, body {
     font-size: 3.5rem;
     margin: 0 0 0.5rem 0;
     letter-spacing: -0.03em;
-    background: linear-gradient(135deg, var(--accent-color) 0%, #a855f7 100%);
+    background: linear-gradient(135deg, var(--accent-color) 0%, var(--text-primary) 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
 }
