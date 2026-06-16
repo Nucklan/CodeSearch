@@ -132,28 +132,112 @@ namespace CodeSearch.Services
 
             // Locate the stackoverflow-data.json file
             string jsonPath = FindDatasetPath();
-            if (string.IsNullOrEmpty(jsonPath) || !File.Exists(jsonPath))
+            List<SeedPost> seedData = new();
+            if (!string.IsNullOrEmpty(jsonPath) && File.Exists(jsonPath))
             {
-                Console.WriteLine("Dataset stackoverflow-data.json not found. Skipping seeding.");
-                return;
+                try
+                {
+                    string jsonContent = await File.ReadAllTextAsync(jsonPath);
+                    var options = new JsonSerializerOptions
+                    {
+                        PropertyNameCaseInsensitive = true
+                    };
+                    var loaded = JsonSerializer.Deserialize<List<SeedPost>>(jsonContent, options);
+                    if (loaded != null)
+                    {
+                        seedData.AddRange(loaded);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Error reading seed dataset: {ex.Message}");
+                }
             }
 
-            string jsonContent = await File.ReadAllTextAsync(jsonPath);
-            var seedData = JsonSerializer.Deserialize<List<SeedPost>>(jsonContent);
+            Console.WriteLine($"Loaded {seedData.Count} template items from JSON.");
 
-            if (seedData == null)
+            // Generate additional items to reach 1000
+            int targetCount = 1000;
+            int generatedCount = targetCount - seedData.Count;
+            if (generatedCount > 0)
             {
-                Console.WriteLine("No seeding data found in JSON.");
-                return;
+                Console.WriteLine($"Generating {generatedCount} additional mock StackOverflow posts...");
+                var random = new Random(42); // Seed for deterministic output
+                
+                var technologies = new[] { "C#", ".NET", "Blazor", "Docker", "PostgreSQL", "pgvector", "EF Core", "Entity Framework", "SQL", "GitLab CI", "ASP.NET Core", "Web API" };
+                
+                var topics = new[] { 
+                    "async/await", "task parallelism", "concurrency", "performance", "memory leak", 
+                    "garbage collection", "dependency injection", "logging", "unit testing", "integration testing", 
+                    "caching", "rate limiting", "jwt authentication", "cors configuration", "connection pooling", 
+                    "database migration", "cosine similarity", "full text search", "jsonb indexing", "environment variables", 
+                    "docker-compose networking", "multi-stage build", "gitlab runner", "docker-in-docker", "component lifecycle", 
+                    "state management", "js interop", "virtualization", "routing", "error handling" 
+                };
+
+                var verbs = new[] { "how to configure", "how to fix", "best practices for", "understanding", "tutorial on", "issue with", "performance optimization for", "how to implement", "debugging", "guide to" };
+
+                var authors = new[] { "code_ninja", "dotnet_guru", "docker_captain", "db_wizard", "blazor_boss", "csharp_coder", "stack_overflower", "lazy_dev", "bug_hunter", "vector_guy" };
+
+                var titlesUsed = new HashSet<string>(seedData.Select(s => s.Title.Trim().ToLowerInvariant()));
+
+                while (seedData.Count < targetCount)
+                {
+                    var tech = technologies[random.Next(technologies.Length)];
+                    var topic = topics[random.Next(topics.Length)];
+                    var verb = verbs[random.Next(verbs.Length)];
+                    
+                    string title = random.Next(5) switch
+                    {
+                        0 => $"{char.ToUpper(verb[0])}{verb.Substring(1)} {topic} in {tech}?",
+                        1 => $"{char.ToUpper(verb[0])}{verb.Substring(1)} {topic} with {tech}",
+                        2 => $"{tech}: {char.ToUpper(verb[0])}{verb.Substring(1)} {topic}",
+                        3 => $"Why is {topic} failing in {tech}?",
+                        _ => $"How to resolve {topic} error in {tech}?"
+                    };
+
+                    string titleKey = title.Trim().ToLowerInvariant();
+                    if (titlesUsed.Contains(titleKey))
+                    {
+                        continue;
+                    }
+                    titlesUsed.Add(titleKey);
+
+                    var author = authors[random.Next(authors.Length)];
+                    var upvotes = random.Next(5, 500);
+                    var tags = new List<string> { tech.ToLowerInvariant().Replace(" ", "-"), topic.ToLowerInvariant().Replace(" ", "-") };
+                    if (random.Next(2) == 0) tags.Add("help");
+
+                    var metadata = new
+                    {
+                        author = author,
+                        upvotes = upvotes,
+                        tags = tags,
+                        code_snippets = new List<string> { $"// Sample for {topic} in {tech}\nvar instance = new {tech.Replace(".", "").Replace(" ", "")}Class();\ninstance.Execute(\"{topic}\");" },
+                        answers = new List<string> { $"To handle {topic} in {tech}, you should make sure that you configured it properly. Check the configuration settings and ensure all dependencies are resolved." }
+                    };
+
+                    seedData.Add(new SeedPost
+                    {
+                        Title = title,
+                        SourceUrl = $"https://stackoverflow.com/questions/{random.Next(100000, 999999)}",
+                        Metadata = metadata
+                    });
+                }
             }
 
             Console.WriteLine($"Starting database seeding of {seedData.Count} items...");
 
+            int count = 0;
             foreach (var item in seedData)
             {
                 try
                 {
-                    Console.WriteLine($"Generating embedding for: '{item.Title}'");
+                    count++;
+                    if (count % 200 == 0 || count == 1 || count == seedData.Count)
+                    {
+                        Console.WriteLine($"Seeding item {count}/{seedData.Count}: '{item.Title}'");
+                    }
                     var embedding = await _ollamaService.GetEmbeddingAsync(item.Title);
 
                     var post = new Post
