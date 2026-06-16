@@ -5,16 +5,13 @@
 @using System.Text.Json
 @using System.Threading
 
-<div class="content">
-    <!-- Header Hero Section -->
-    <div class="text-center my-5">
-        <h1 class="display-3 font-weight-bold mb-2">
-            <span class="gradient-text" style="font-family: var(--font-heading); font-weight: 800;">CodeSearch</span>
-        </h1>
-        <p class="lead text-secondary" style="max-width: 600px; margin: 0 auto;">
+<div class="search-portal-wrapper @(results == null ? "view-centered" : "view-results")">
+    <!-- Hero / Landing Header (only shown when no results) -->
+    <div class="search-hero">
+        <h1 class="search-title">CodeSearch</h1>
+        <p class="search-subtitle">
             Semantische Ähnlichkeitssuche in 1.000+ StackOverflow-Fragen powered by 
-            <span class="text-light font-weight-bold">pgvector</span> &amp; 
-            <span class="text-light font-weight-bold">Ollama</span>.
+            <strong>pgvector</strong> &amp; <strong>Ollama</strong>.
         </p>
     </div>
 
@@ -34,19 +31,16 @@
         </div>
     </div>
 
-    <!-- Search results or Landing states -->
+    <!-- Suggestions / Clickable Examples (only shown when no results) -->
     @if (results == null)
     {
-        <!-- Landing / Welcome State with Suggestions -->
-        <div class="empty-state">
-            <div class="empty-icon">💡</div>
-            <h3 class="empty-title">Bereit für die Suche?</h3>
-            <p class="text-muted mb-4">Wähle eines der folgenden Beispiele oder gib deinen eigenen Suchbegriff ein:</p>
-            <div class="d-flex flex-wrap justify-content-center gap-3" style="max-width: 800px; margin: 0 auto;">
-                <button class="glow-button" @onclick='() => SetSearchQuery("Webseite aktualisiert nicht")'>Webseite aktualisiert nicht</button>
-                <button class="glow-button" @onclick='() => SetSearchQuery("EF Core migrations in .NET")'>EF Core migrations</button>
-                <button class="glow-button" @onclick='() => SetSearchQuery("how to use pgvector in C#")'>pgvector in C#</button>
-                <button class="glow-button" @onclick='() => SetSearchQuery("Docker compose network service mapping")'>Docker networking</button>
+        <div class="suggestions-container">
+            <div class="suggestions-title">Beispiel-Suchen</div>
+            <div class="suggestions-list">
+                <button class="suggestion-btn" @onclick='() => SetSearchQuery("Webseite aktualisiert nicht")'>Webseite aktualisiert nicht</button>
+                <button class="suggestion-btn" @onclick='() => SetSearchQuery("EF Core migrations in .NET")'>EF Core migrations</button>
+                <button class="suggestion-btn" @onclick='() => SetSearchQuery("how to use pgvector in C#")'>pgvector in C#</button>
+                <button class="suggestion-btn" @onclick='() => SetSearchQuery("Docker compose network service mapping")'>Docker networking</button>
             </div>
         </div>
     }
@@ -55,62 +49,73 @@
         <!-- No Results Found State -->
         <div class="empty-state">
             <div class="empty-icon">👻</div>
-            <h3 class="empty-title">Keine Treffer</h3>
+            <h3 class="empty-title">Keine Treffer gefunden</h3>
             <p class="text-muted">Für deine Suchanfrage konnten keine ausreichend relevanten Ergebnisse gefunden werden.</p>
         </div>
     }
     else
     {
-        <!-- Search Results List -->
+        <!-- Search Results List (Accordion-style) -->
         <div class="results-container">
             @foreach (var result in results)
             {
-                <div class="result-card">
-                    <div class="result-header">
+                var isExpanded = expandedCardIds.Contains(result.Id);
+                <div class="result-card @(isExpanded ? "expanded" : "")">
+                    <!-- Clickable Header Row -->
+                    <div class="result-header-row" @onclick="() => ToggleCard(result.Id)">
                         <h4 class="result-title">@result.Title</h4>
-                        <span class="relevance-badge @(result.Relevance >= 80 ? "high" : "")">
-                            @result.Relevance.ToString("F1")% Relevanz
-                        </span>
-                    </div>
-
-                    <!-- Metadata Items -->
-                    <div class="result-meta">
-                        <div class="meta-item">
-                            <span>👤</span> <span>@GetAuthor(result.Metadata)</span>
+                        <div class="result-header-right">
+                            <span class="relevance-badge @(result.Relevance >= 80 ? "high" : "")">
+                                @result.Relevance.ToString("F1")% Relevanz
+                            </span>
+                            <span class="accordion-arrow">▶</span>
                         </div>
-                        <div class="meta-item">
-                            <span>👍</span> <span>@GetUpvotes(result.Metadata) Upvotes</span>
-                        </div>
-                        @if (!string.IsNullOrEmpty(result.SourceUrl))
-                        {
-                            <div class="meta-item">
-                                <span>🔗</span> <a href="@result.SourceUrl" target="_blank">StackOverflow URL</a>
-                            </div>
-                        }
                     </div>
 
-                    <!-- Answer / Description -->
-                    <p class="text-light mb-3" style="font-size: 0.95rem; line-height: 1.6; opacity: 0.9;">
-                        @GetAnswer(result.Metadata)
-                    </p>
-
-                    <!-- Tags -->
-                    <div class="tag-list mb-3">
-                        @foreach (var tag in GetTags(result.Metadata))
-                        {
-                            <span class="tag-badge">#@tag</span>
-                        }
-                    </div>
-
-                    <!-- Code Snippet Renderer -->
-                    @if (!string.IsNullOrEmpty(GetCodeSnippet(result.Metadata)))
+                    <!-- Expandable Detail Panel -->
+                    @if (isExpanded)
                     {
-                        <div class="code-container">
-                            <div class="code-header">
-                                <span>CODE / EXAMPLEDATA</span>
-                                <span style="font-family: var(--font-code);">C# / Code-Snippets</span>
+                        <div class="result-content-panel">
+                            <!-- Metadata Grid -->
+                            <div class="result-meta">
+                                <div class="meta-item">
+                                    <span>👤</span> <span>@GetAuthor(result.Metadata)</span>
+                                </div>
+                                <div class="meta-item">
+                                    <span>👍</span> <span>@GetUpvotes(result.Metadata) Upvotes</span>
+                                </div>
+                                @if (!string.IsNullOrEmpty(result.SourceUrl))
+                                {
+                                    <div class="meta-item">
+                                        <span>🔗</span> <a href="@result.SourceUrl" target="_blank">StackOverflow URL</a>
+                                    </div>
+                                }
                             </div>
-                            <pre class="code-body"><code>@HighlightCSharp(GetCodeSnippet(result.Metadata))</code></pre>
+
+                            <!-- Answer Text -->
+                            <p class="result-answer">
+                                @GetAnswer(result.Metadata)
+                            </p>
+
+                            <!-- Tags List -->
+                            <div class="tag-list">
+                                @foreach (var tag in GetTags(result.Metadata))
+                                {
+                                    <span class="tag-badge">#@tag</span>
+                                }
+                            </div>
+
+                            <!-- Code Block Renderer -->
+                            @if (!string.IsNullOrEmpty(GetCodeSnippet(result.Metadata)))
+                            {
+                                <div class="code-container">
+                                    <div class="code-header">
+                                        <span>CODE BEISPIEL</span>
+                                        <span>C#</span>
+                                    </div>
+                                    <pre class="code-body"><code>@HighlightCSharp(GetCodeSnippet(result.Metadata))</code></pre>
+                                </div>
+                            }
                         </div>
                     }
                 </div>
@@ -124,6 +129,7 @@
     private bool isLoading = false;
     private List<SearchResult>? results;
     private CancellationTokenSource? debounceCts;
+    private HashSet<int> expandedCardIds = new();
 
     private async Task OnSearchInput(ChangeEventArgs e)
     {
@@ -137,6 +143,7 @@
         if (string.IsNullOrWhiteSpace(queryText))
         {
             results = null;
+            expandedCardIds.Clear();
             StateHasChanged();
             return;
         }
@@ -173,6 +180,7 @@
         queryText = query;
         isLoading = true;
         results = null;
+        expandedCardIds.Clear();
         StateHasChanged();
 
         await PerformSearch();
@@ -192,11 +200,30 @@
         try
         {
             results = await SearchService.SearchAsync(queryText);
+            
+            // Auto-expand the first result for a great user experience
+            expandedCardIds.Clear();
+            if (results != null && results.Any())
+            {
+                expandedCardIds.Add(results.First().Id);
+            }
         }
         catch (Exception ex)
         {
             Console.WriteLine($"Search failed: {ex.Message}");
             results = new List<SearchResult>();
+        }
+    }
+
+    private void ToggleCard(int id)
+    {
+        if (expandedCardIds.Contains(id))
+        {
+            expandedCardIds.Remove(id);
+        }
+        else
+        {
+            expandedCardIds.Add(id);
         }
     }
 

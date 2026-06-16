@@ -1,23 +1,42 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
-    </div>
-
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+<div class="app-layout @(isDarkMode ? "dark-theme" : "light-theme")">
+    <header class="app-header">
+        <div class="header-container">
+            <a class="header-logo" href="/">CodeSearch</a>
+            <div class="header-actions">
+                <button class="theme-toggle-btn" @onclick="ToggleTheme" aria-label="Toggle Theme">
+                    @if (isDarkMode)
+                    {
+                        <span>☀️ Light Mode</span>
+                    }
+                    else
+                    {
+                        <span>🌙 Dark Mode</span>
+                    }
+                </button>
+            </div>
         </div>
+    </header>
 
-        <article class="content px-4">
+    <main class="app-main">
+        <article class="app-content">
             @Body
         </article>
     </main>
+
+    <footer class="app-footer">
+        <div class="footer-container">
+            <span>&copy; 2026 CodeSearch Portal &bull; Entwickelt mit .NET &amp; pgvector</span>
+        </div>
+    </footer>
 </div>
 
-<div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
-</div>
+@code {
+    private bool isDarkMode = true;
+
+    private void ToggleTheme()
+    {
+        isDarkMode = !isDarkMode;
+    }
+}
