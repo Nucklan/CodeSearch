@@ -52,13 +52,17 @@ app.MapControllers();
 using (var scope = app.Services.CreateScope())
 {
     var searchService = scope.ServiceProvider.GetRequiredService<ISearchService>();
+    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     try
     {
         await searchService.SeedDatabaseAsync();
+        // Clear search cache on startup to remove any stale/empty cached queries
+        await dbContext.Database.ExecuteSqlRawAsync("TRUNCATE TABLE search_cache;");
+        Console.WriteLine("Search cache cleared successfully.");
     }
     catch (Exception ex)
     {
-        Console.WriteLine($"An error occurred seeding the database: {ex.Message}");
+        Console.WriteLine($"An error occurred seeding the database/clearing cache: {ex.Message}");
     }
 }
 

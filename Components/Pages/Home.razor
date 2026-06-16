@@ -1,6 +1,8 @@
 @page "/"
 @inject ISearchService SearchService
 @inject ILogger<Home> Logger
+@inject NavigationManager NavigationManager
+@implements IDisposable
 @using CodeSearch.Services
 @using CodeSearch.Models
 @using System.Text.Json
@@ -11,8 +13,7 @@
     <div class="search-hero">
         <h1 class="search-title">CodeSearch</h1>
         <p class="search-subtitle">
-            Semantische Ähnlichkeitssuche in 1.000+ StackOverflow-Fragen powered by 
-            <strong>pgvector</strong> &amp; <strong>Ollama</strong>.
+            Semantische Ähnlichkeitssuche in 1.000+ StackOverflow-Fragen.
         </p>
     </div>
 
@@ -35,7 +36,6 @@
             }
         </div>
     </div>
-
     <!-- Suggestions / Clickable Examples (only shown when no results) -->
     @if (results == null)
     {
@@ -135,6 +135,25 @@
     private List<SearchResult>? results;
     private CancellationTokenSource? debounceCts;
     private HashSet<int> expandedCardIds = new();
+
+    protected override void OnInitialized()
+    {
+        NavigationManager.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        Logger.LogInformation("OnLocationChanged: Resetting search state.");
+        InvokeAsync(() =>
+        {
+            ClearSearch();
+        });
+    }
+
+    public void Dispose()
+    {
+        NavigationManager.LocationChanged -= OnLocationChanged;
+    }
 
     private async Task OnSearchInput(ChangeEventArgs e)
     {

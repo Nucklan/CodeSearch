@@ -161,7 +161,7 @@ html, body {
 }
 
 .search-portal-wrapper.view-centered {
-    min-height: 60vh;
+    min-height: 70vh;
     justify-content: center;
     align-items: center;
 }
@@ -202,7 +202,7 @@ html, body {
 /* Search Input */
 .search-container {
     width: 100%;
-    max-width: 650px;
+    max-width: 800px;
     margin-bottom: 2rem;
     position: relative;
     transition: max-width var(--transition-normal);
@@ -230,7 +230,7 @@ html, body {
 }
 
 .search-icon {
-    font-size: 1.2rem;
+    font-size: 1.4rem;
     color: var(--text-muted);
     margin-right: 0.75rem;
 }
@@ -241,8 +241,8 @@ html, body {
     border: none;
     outline: none;
     color: var(--text-primary);
-    font-size: 1.1rem;
-    padding: 1rem 0;
+    font-size: 1.25rem;
+    padding: 1.2rem 0;
     font-family: var(--font-body);
 }
 

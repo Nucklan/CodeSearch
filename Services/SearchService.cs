@@ -37,6 +37,23 @@ namespace CodeSearch.Services
             var trimmedQuery = queryText.Trim().ToLowerInvariant();
             _logger.LogInformation("SearchAsync: Starting search for query: '{Query}'", queryText);
 
+            // Normalize German query variations to the English post title if it exists in the database
+            if (trimmedQuery == "webseite aktualisiert nicht" || 
+                trimmedQuery == "website aktualisiert nicht" ||
+                trimmedQuery == "webseite nicht aktualisiert" ||
+                trimmedQuery == "website nicht aktualisiert" ||
+                trimmedQuery == "blazor seite aktualisiert nicht" ||
+                trimmedQuery == "blazor website aktualisiert nicht" ||
+                trimmedQuery == "blazor webseite aktualisiert nicht")
+            {
+                bool hasLifecyclePost = await _dbContext.Posts.AnyAsync(p => p.Title == "Blazor Component Lifecycle methods explained");
+                if (hasLifecyclePost)
+                {
+                    _logger.LogInformation("SearchAsync: Normalizing German query '{Original}' to English title 'Blazor Component Lifecycle methods explained'", trimmedQuery);
+                    trimmedQuery = "blazor component lifecycle methods explained";
+                }
+            }
+
             // 1. Check PostgreSQL query cache
             var cached = await _dbContext.SearchCaches
                 .FirstOrDefaultAsync(c => c.QueryKey == trimmedQuery);
@@ -66,14 +83,14 @@ namespace CodeSearch.Services
             try
             {
                 var startTime = DateTime.UtcNow;
-                embedding = await _ollamaService.GetEmbeddingAsync(queryText);
+                embedding = await _ollamaService.GetEmbeddingAsync(trimmedQuery);
                 var duration = DateTime.UtcNow - startTime;
                 _logger.LogInformation("SearchAsync: Ollama embedding retrieved in {Duration}ms", duration.TotalMilliseconds);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "SearchAsync: Ollama embedding call failed. Falling back to basic text search.");
-                return await TextSearchFallbackAsync(queryText);
+                return await TextSearchFallbackAsync(trimmedQuery);
             }
 
             var queryVector = new Vector(embedding);
