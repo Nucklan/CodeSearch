@@ -1,0 +1,67 @@
+name: CodeSearch CI Pipeline
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build-and-test:
+    name: Build, Format & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Holt den gesamten Git-Verlauf, um verlässliche Git-Diffs zu ermöglichen
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore Dependencies
+        run: dotnet restore CodeSearch.csproj
+
+      - name: Check Code Formatting
+        run: dotnet format --verify-no-changes --verbosity normal
+
+      - name: Build Application
+        run: dotnet build --configuration Release --no-restore
+
+      - name: Run Tests
+        run: dotnet test --configuration Release --no-build --verbosity normal
+
+      - name: Check Documentation Status
+        run: |
+          echo "=== Überprüfe Dokumentations-Status ==="
+          
+          # Bestimme die Vergleichs-Basis für das Git Diff
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            # Bei Pull-Requests vergleichen wir mit dem Target-Branch
+            git fetch origin ${{ github.event.pull_request.base.ref }} --depth=1
+            DIFF_BASE="origin/${{ github.event.pull_request.base.ref }}"
+          else
+            # Bei einem Push vergleichen wir mit dem vorherigen Commit (falls vorhanden)
+            if git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+              DIFF_BASE="HEAD~1"
+            else
+              DIFF_BASE=""
+            fi
+          fi
+
+          if [ -n "$DIFF_BASE" ]; then
+            echo "Vergleiche Änderungen mit: $DIFF_BASE"
+            CODE_CHANGES=$(git diff --name-only $DIFF_BASE | grep -E '^(Controller/|Models/|Services/|Program\.cs)' || true)
+            DOCS_CHANGES=$(git diff --name-only $DIFF_BASE | grep -E '^(doc/|docs/)' || true)
+            
+            if [ -n "$CODE_CHANGES" ] && [ -z "$DOCS_CHANGES" ]; then
+              echo "::warning:: Sie haben C#-Code-Dateien geändert, aber keine Dateien im 'doc/'-Ordner aktualisiert. Bitte stellen Sie sicher, dass die Projektdokumentation auf dem neuesten Stand ist!"
+            else
+              echo "✅ Dokumentations-Status ist in Ordnung."
+            fi
+          else
+            echo "Kein vorheriger Commit für den Vergleich vorhanden (z. B. First Commit). Überspringe Prüfung."
+          fi

@@ -221,8 +221,8 @@
             isLoading = true;
             StateHasChanged();
 
-            // Wait 300ms for debounce
-            await Task.Delay(300, token);
+            // Wait 600ms for debounce
+            await Task.Delay(600, token);
 
             if (!token.IsCancellationRequested)
             {
@@ -231,7 +231,7 @@
         }
         catch (TaskCanceledException)
         {
-            // Expected when user types faster than 300ms
+            // Expected when user types faster than 600ms
         }
         finally
         {
@@ -281,8 +281,17 @@
             return;
         }
 
-        // Add to history and save
+        // Add to history and save with coalescing to avoid duplicate word fragments
         var query = queryText.Trim();
+        if (searchHistory.Any())
+        {
+            var lastQuery = searchHistory[0];
+            if (query.StartsWith(lastQuery, StringComparison.OrdinalIgnoreCase) || 
+                lastQuery.StartsWith(query, StringComparison.OrdinalIgnoreCase))
+            {
+                searchHistory.RemoveAt(0);
+            }
+        }
         searchHistory.Remove(query);
         searchHistory.Insert(0, query);
         if (searchHistory.Count > 5)

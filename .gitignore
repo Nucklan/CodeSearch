@@ -13,8 +13,10 @@ x86/
 bld/
 [Bb]in/
 [Oo]bj/
-[Log]s/
-[Log]/
+logs/
+Logs/
+crashlog.txt
+dotnet/
 
 # Visual Studio cache and settings
 .vs/

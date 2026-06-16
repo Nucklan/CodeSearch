@@ -256,6 +256,45 @@ namespace CodeSearch.Tests
             Assert.Equal("csharp-tag", updatedInput.GetAttribute("value"));
         }
 
+        [Fact]
+        public async Task HomeComponent_ShouldCoalesceSearchHistory_WhenUserTypesConsecutiveQueries()
+        {
+            // Arrange
+            var mockSearch = new MockSearchService();
+            var results1 = new List<SearchResult>
+            {
+                new SearchResult { Id = 1, Title = "Result for EF Core", Relevance = 90.0, Metadata = JsonDocument.Parse("{\"author\":\"a\",\"upvotes\":1,\"tags\":[],\"answers\":[],\"code_snippets\":[]}") }
+            };
+            var results2 = new List<SearchResult>
+            {
+                new SearchResult { Id = 2, Title = "Result for EF Core migrations", Relevance = 90.0, Metadata = JsonDocument.Parse("{\"author\":\"a\",\"upvotes\":1,\"tags\":[],\"answers\":[],\"code_snippets\":[]}") }
+            };
+            mockSearch.RegisterResults("EF Core", results1);
+            mockSearch.RegisterResults("EF Core migrations", results2);
+            Services.AddSingleton<ISearchService>(mockSearch);
+
+            var cut = RenderComponent<Home>();
+
+            // Act 1: Type "EF Core"
+            var input = cut.Find(".search-input");
+            input.Input("EF Core");
+            cut.WaitForState(() => cut.Markup.Contains("Result for EF Core"), TimeSpan.FromSeconds(2));
+
+            // Act 2: Type "EF Core migrations"
+            input.Input("EF Core migrations");
+            // Wait for the second search results to appear (ensuring debounce + service call are done)
+            cut.WaitForState(() => cut.Markup.Contains("Result for EF Core migrations"), TimeSpan.FromSeconds(2));
+
+            // Act 3: Click clear search button to see history container
+            var clearBtn = cut.Find(".clear-search-btn");
+            await cut.InvokeAsync(() => clearBtn.Click());
+
+            // Assert: Verify only "EF Core migrations" is in the history, and "EF Core" is not
+            var buttons = cut.FindAll(".suggestion-btn");
+            Assert.Single(buttons);
+            Assert.Equal("EF Core migrations", buttons[0].TextContent);
+        }
+
         private class MockSearchService : ISearchService
         {
             private readonly Dictionary<string, List<SearchResult>> _results = new();
